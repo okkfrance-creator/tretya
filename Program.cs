@@ -9,6 +9,9 @@ using Microsoft.OpenApi.Models;
 
 Console.OutputEncoding = System.Text.Encoding.UTF8;
 Console.InputEncoding = System.Text.Encoding.UTF8;
+bool testing = args.Contains("--test");
+string testPath = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".db");
+if (testing) Environment.SetEnvironmentVariable("BUDGET_DB", testPath);
 string url = "http://127.0.0.1:" + (Environment.GetEnvironmentVariable("BUDGET_PORT") ?? "5187");
 using (var db = new Repository())
     db.Execute(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "schema.sql")));
@@ -86,7 +89,17 @@ Console.WriteLine($"Личный бюджет   •   {url}/swagger");
 if (args.Contains("--api")) await app.WaitForShutdownAsync();
 else
 {
-    try { await Menu.Run(url); }
-    finally { await app.StopAsync(); }
+    try { if (testing) await ApiTests.Run(url); else await Menu.Run(url); }
+    finally
+    {
+        await app.StopAsync();
+        if (testing)
+        {
+            SqliteConnection.ClearAllPools();
+            File.Delete(testPath);
+        }
+    }
 }
+
+
 
