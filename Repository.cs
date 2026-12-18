@@ -14,11 +14,13 @@ sealed class Repository : IDisposable
     }
 
     public void Dispose() => db.Dispose();
-    public SqliteTransaction Begin() => db.BeginTransaction();
+    SqliteTransaction? transaction;
+    public SqliteTransaction Begin() => transaction = db.BeginTransaction();
 
     SqliteCommand Command(string sql, object?[] values)
     {
         var cmd = db.CreateCommand();
+        cmd.Transaction = transaction;
         cmd.CommandText = sql;
         for (int i = 0; i < values.Length; i++)
             cmd.Parameters.AddWithValue($"@p{i}", values[i] ?? DBNull.Value);
@@ -55,3 +57,4 @@ sealed class Repository : IDisposable
 
     public long LastId() => (long)One("SELECT last_insert_rowid() AS id")["id"]!;
 }
+
