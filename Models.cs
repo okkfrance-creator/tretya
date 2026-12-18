@@ -6,3 +6,4 @@ class Problem(int status, string message) : Exception(message)
 {
     public int Status => status;
 }
+record BudgetInput(long CategoryId, string Month, long Cap);

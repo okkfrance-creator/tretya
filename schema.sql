@@ -26,3 +26,9 @@ CREATE VIEW IF NOT EXISTS ledger AS
 CREATE VIEW IF NOT EXISTS balances AS
  SELECT a.*, opening+COALESCE(SUM(delta),0) AS balance
  FROM accounts a LEFT JOIN ledger l ON a.id=l.account_id GROUP BY a.id;
+CREATE TABLE IF NOT EXISTS budgets(
+ id INTEGER PRIMARY KEY AUTOINCREMENT, owner INTEGER NOT NULL REFERENCES users,
+ category_id INTEGER NOT NULL, month TEXT NOT NULL, cap INTEGER NOT NULL CHECK(cap>0),
+ FOREIGN KEY(owner,category_id) REFERENCES categories(owner,id),
+ UNIQUE(owner,category_id,month)
+);

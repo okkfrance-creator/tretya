@@ -66,7 +66,7 @@ static class Menu
                     1  Счета          2  Новый счёт       3  Категории     4  Новая категория
                     5  Операции       6  Добавить         7  Изменить      8  Удалить
                     9  Сводка        10  Фильтр          99  Сменить пользователя
-                    0  Завершить
+                    11 Установить лимит    12 Бюджеты    13 Удалить лимит    0 Завершить
                     """);
                 switch (Ask("Выбор"))
                 {
@@ -87,6 +87,11 @@ static class Menu
                         if (Ask("Фильтр по типу? 1 — да, Enter — нет") == "1") filter += "&kind=" + Kind();
                         await Send("GET", "/transactions" + filter);
                         break;
+                    case "11":
+                        await Send("PUT", "/budgets", new BudgetInput(Id("категории"), Ask("Месяц ГГГГ-ММ"), Money("Лимит")));
+                        break;
+                    case "12": await Send("GET", "/budgets?month=" + Uri.EscapeDataString(Ask("Месяц ГГГГ-ММ"))); break;
+                    case "13": await Send("DELETE", "/budgets/" + Id("лимита")); break;
                     case "99":
                         await Send("POST", "/logout");
                         client.DefaultRequestHeaders.Authorization = null;
@@ -131,12 +136,15 @@ static class Menu
                 "amount" => "Сумма", "day" => "Дата", "category" => "Категория",
                 "account_id" => "Счёт", "category_id" => "ID категории", "note" => "Описание",
                 "kind" => "Тип", "income" => "Доход", "expense" => "Расход", "net" => "Итог",
-                "total" => "Всего", "deleted" => "Удалено", _ => p.Name };
+                "cap" => "Лимит", "spent" => "Потрачено", "remaining" => "Остаток", "overrun" => "Перерасход",
+                "month" => "Месяц", "status" => "Статус", "total" => "Всего", "deleted" => "Удалено", _ => p.Name };
             if (p.Name == "delta") continue;
-            string value = p.Name is "opening" or "balance" or "amount" or "income" or "expense" or "net" or "total"
+            string value = p.Name is "opening" or "balance" or "amount" or "income" or "expense" or "net" or "total" or "cap" or "spent" or "remaining" or "overrun"
                 ? $"{p.Value.GetInt64()/100m:F2} ₽" : p.Value.ToString();
+            if (p.Name == "status") value = value switch { "within" => "В пределах", "reached" => "Исчерпан", _ => "Превышен" };
             Console.Write($"{title}: {value}   ");
         }
         Console.WriteLine();
     }
 }
+

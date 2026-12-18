@@ -113,4 +113,43 @@ sealed class Service(Repository db)
         long expense = groups.Where(g => g.kind == "expense").Sum(g => g.total);
         return new { income, expense, net = income - expense, groups };
     }
+    static void Month(string month) => Check(month?.Length == 7 &&
+        DateOnly.TryParseExact(month + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture,
+        DateTimeStyles.None, out _), "Ожидается месяц ГГГГ-ММ");
+
+    public object SetBudget(long u, BudgetInput b)
+    {
+        Month(b.Month);
+        Check(b.Cap is > 0 and <= 1000000000000, "Лимит должен быть от 1 до 10¹² копеек");
+        Check((string)db.Get("categories", u, b.CategoryId)["kind"]! == "expense",
+            "Лимит доступен только для расходов");
+        db.Execute("""
+            INSERT INTO budgets(owner,category_id,month,cap) VALUES(@p0,@p1,@p2,@p3)
+            ON CONFLICT(owner,category_id,month) DO UPDATE SET cap=excluded.cap
+            """, u, b.CategoryId, b.Month, b.Cap);
+        return Budgets(u, b.Month).Single(r => (long)r["category_id"]! == b.CategoryId);
+    }
+
+    public List<Row> Budgets(long u, string month)
+    {
+        Month(month);
+        return db.Query("""
+            WITH usage AS (
+                SELECT b.id,b.month,b.category_id,c.name,b.cap,COALESCE(SUM(t.amount),0) AS spent
+                FROM budgets b JOIN categories c ON c.id=b.category_id
+                LEFT JOIN transactions t ON t.category_id=b.category_id AND substr(t.day,1,7)=b.month
+                WHERE b.owner=@p0 AND b.month=@p1 GROUP BY b.id
+            )
+            SELECT *, max(cap-spent,0) AS remaining, max(spent-cap,0) AS overrun,
+                CASE WHEN spent>cap THEN 'exceeded' WHEN spent=cap THEN 'reached'
+                     ELSE 'within' END AS status FROM usage ORDER BY id
+            """, u, month);
+    }
+
+    public object RemoveBudget(long u, long id)
+    {
+        db.Get("budgets", u, id);
+        db.Execute("DELETE FROM budgets WHERE owner=@p0 AND id=@p1", u, id);
+        return new { deleted = id };
+    }
 }
