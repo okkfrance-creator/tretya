@@ -73,6 +73,33 @@ static class ApiTests
         await Test("POST", "/transactions", 404, expense);
         await Test("GET", "/accounts", 200, check: x => x.GetArrayLength()==0);
         await Test("GET", "/swagger/v1/swagger.json", 200, check: x => x.GetProperty("paths").TryGetProperty("/budgets", out _));
+        const string monthly = "/monthly?month=2026-02";
+        await Test("GET", monthly, 200, check: x => x.GetProperty("income").GetInt64()==0 &&
+            x.GetProperty("limits").GetArrayLength()==0);
+        await Test("GET", "/monthly?month=2026-13", 422);
+        await Test("GET", "/monthly", 400);
+        await Login(a);
+        await Test("GET", "/summary?from=2026-02-28&to=2026-02-01", 422);
+        await Test("PUT", "/budgets", 422, budget with { Cap=0 });
+        await Test("POST", "/categories", 201, new Category("Транспорт","expense"));
+        await Test("POST", "/categories", 201, new Category("Книги","expense"));
+        await Test("POST", "/transactions", 201, expense with { Amount=62000 });
+        await Test("POST", "/transactions", 201, expense with { Amount=8000, CategoryId=3 });
+        await Test("GET", monthly, 200, check: x => x.GetProperty("unbudgeted").GetInt64()==70000);
+        await Test("PUT", "/budgets", 200, budget);
+        await Test("PUT", "/budgets", 200, new BudgetInput(4,"2026-02",20000));
+        var overview = await Test("GET", monthly, 200, check: x =>
+            x.GetProperty("income").GetInt64()==100000 && x.GetProperty("expense").GetInt64()==70000 &&
+            x.GetProperty("net").GetInt64()==30000 && x.GetProperty("unbudgeted").GetInt64()==8000 &&
+            x.GetProperty("remaining").GetInt64()==20000 && x.GetProperty("overrun").GetInt64()==12000 &&
+            x.GetProperty("limits").GetArrayLength()==2);
+        Console.WriteLine(overview);
+        await Test("GET", "/monthly?month=2026-03", 200, check: x => x.GetProperty("unbudgeted").GetInt64()==100);
+        await Login(b);
+        await Test("GET", monthly, 200, check: x => x.GetProperty("expense").GetInt64()==0 &&
+            x.GetProperty("limits").GetArrayLength()==0);
+        await Test("GET", "/swagger/v1/swagger.json", 200, check: x => x.GetProperty("paths").TryGetProperty("/monthly", out _));
         Console.WriteLine($"Проверок пройдено: {n}");
     }
 }
+

@@ -84,6 +84,7 @@ app.MapGet("/summary", (HttpContext c, Service s, string? from, string? to) => s
 app.MapPut("/budgets", (HttpContext c, Service s, BudgetInput x) => s.SetBudget(U(c), x));
 app.MapGet("/budgets", (HttpContext c, Service s, string month) => s.Budgets(U(c), month));
 app.MapDelete("/budgets/{id}", (HttpContext c, Service s, long id) => s.RemoveBudget(U(c), id));
+app.MapGet("/monthly", (HttpContext c, Service s, string month) => s.Monthly(U(c), month));
 await app.StartAsync();
 Console.WriteLine($"Личный бюджет   •   {url}/swagger");
 if (args.Contains("--api")) await app.WaitForShutdownAsync();
@@ -100,6 +101,7 @@ else
         }
     }
 }
+
 
 
 

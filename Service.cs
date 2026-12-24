@@ -146,6 +146,28 @@ sealed class Service(Repository db)
             """, u, month);
     }
 
+    public object Monthly(long u, string month)
+    {
+        Month(month);
+        using var snapshot = db.Begin();
+        var limits = Budgets(u, month);
+        var totals = db.One("""
+            SELECT COALESCE(SUM(amount) FILTER (WHERE kind='income'),0) AS income,
+                   COALESCE(SUM(amount) FILTER (WHERE kind='expense'),0) AS expense
+            FROM ledger WHERE owner=@p0 AND day BETWEEN @p1 AND @p2
+            """, u, month + "-01", month + "-31");
+        snapshot.Commit();
+        long income = (long)totals["income"]!, expense = (long)totals["expense"]!;
+        // Остаток одной категории не компенсирует превышение в другой.
+        return new {
+            month, income, expense, net = income - expense,
+            unbudgeted = expense - limits.Sum(x => (long)x["spent"]!),
+            remaining = limits.Sum(x => (long)x["remaining"]!),
+            overrun = limits.Sum(x => (long)x["overrun"]!),
+            limits
+        };
+    }
+
     public object RemoveBudget(long u, long id)
     {
         db.Get("budgets", u, id);
@@ -153,3 +175,4 @@ sealed class Service(Repository db)
         return new { deleted = id };
     }
 }
+

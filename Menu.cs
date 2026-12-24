@@ -66,7 +66,8 @@ static class Menu
                     1  Счета          2  Новый счёт       3  Категории     4  Новая категория
                     5  Операции       6  Добавить         7  Изменить      8  Удалить
                     9  Сводка        10  Фильтр          99  Сменить пользователя
-                    11 Установить лимит    12 Бюджеты    13 Удалить лимит    0 Завершить
+                    11 Установить лимит    12 Бюджеты    13 Удалить лимит
+                    14 Отчёт за месяц       0 Завершить
                     """);
                 switch (Ask("Выбор"))
                 {
@@ -92,6 +93,7 @@ static class Menu
                         break;
                     case "12": await Send("GET", "/budgets?month=" + Uri.EscapeDataString(Ask("Месяц ГГГГ-ММ"))); break;
                     case "13": await Send("DELETE", "/budgets/" + Id("лимита")); break;
+                    case "14": await Send("GET", "/monthly?month=" + Uri.EscapeDataString(Ask("Месяц ГГГГ-ММ"))); break;
                     case "99":
                         await Send("POST", "/logout");
                         client.DefaultRequestHeaders.Authorization = null;
@@ -130,16 +132,17 @@ static class Menu
         foreach (var p in data.EnumerateObject())
         {
             if (p.Name == "owner") continue;
+            if (p.Name == "limits") { Console.WriteLine("\nБюджеты по категориям"); Print(p.Value); continue; }
             if (p.Name == "groups") { Console.WriteLine(); Print(p.Value); continue; }
             string title = p.Name switch {
                 "name" => "Название", "opening" => "Начало", "balance" => "Баланс",
                 "amount" => "Сумма", "day" => "Дата", "category" => "Категория",
                 "account_id" => "Счёт", "category_id" => "ID категории", "note" => "Описание",
                 "kind" => "Тип", "income" => "Доход", "expense" => "Расход", "net" => "Итог",
-                "cap" => "Лимит", "spent" => "Потрачено", "remaining" => "Остаток", "overrun" => "Перерасход",
+                "unbudgeted" => "Расходы без лимита", "cap" => "Лимит", "spent" => "Потрачено", "remaining" => "Остаток", "overrun" => "Перерасход",
                 "month" => "Месяц", "status" => "Статус", "total" => "Всего", "deleted" => "Удалено", _ => p.Name };
             if (p.Name == "delta") continue;
-            string value = p.Name is "opening" or "balance" or "amount" or "income" or "expense" or "net" or "total" or "cap" or "spent" or "remaining" or "overrun"
+            string value = p.Name is "opening" or "balance" or "amount" or "income" or "expense" or "net" or "total" or "cap" or "spent" or "remaining" or "overrun" or "unbudgeted"
                 ? $"{p.Value.GetInt64()/100m:F2} ₽" : p.Value.ToString();
             if (p.Name == "status") value = value switch { "within" => "В пределах", "reached" => "Исчерпан", _ => "Превышен" };
             Console.Write($"{title}: {value}   ");
@@ -147,4 +150,5 @@ static class Menu
         Console.WriteLine();
     }
 }
+
 
